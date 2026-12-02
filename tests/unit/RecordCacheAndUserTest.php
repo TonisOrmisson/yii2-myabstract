@@ -40,6 +40,24 @@ final class RecordCacheAndUserTest extends \Codeception\Test\Unit
         $this->assertSame(1, $this->invokeMethod($record, 'userId'), 'an empty id');
     }
 
+    public function testAnIdentityThatIsNotTheUserClassIsTheSystemUser(): void
+    {
+        $record = new MyActiveTraitTestRecord();
+        Yii::$app->setModule('myabstract', new Module('myabstract', null, ['userClassName' => IdIdentity::class, 'checkQueryClassOverridden' => false]));
+        try {
+            Yii::$app->user->setIdentity(new IdIdentity(7));
+            $this->assertSame(7, $this->invokeMethod($record, 'userId'), 'the user class');
+
+            Yii::$app->user->setIdentity(new TokenIdentity(2));
+            $this->assertSame(1, $this->invokeMethod($record, 'userId'), 'an API token is no user');
+
+            Yii::$app->getModule('myabstract')->userClassName = SubTokenIdentity::class;
+            $this->assertSame(2, $this->invokeMethod($record, 'userId'), 'a parent of the user class');
+        } finally {
+            Yii::$app->setModule('myabstract', null);
+        }
+    }
+
     public function testRulesCoverTheAuditColumns(): void
     {
         $this->assertSame([
@@ -106,4 +124,40 @@ final class IdIdentity implements IdentityInterface
     {
         return false;
     }
+}
+
+class TokenIdentity implements IdentityInterface
+{
+    public function __construct(private readonly int $id)
+    {
+    }
+
+    public static function findIdentity($id): ?self
+    {
+        return null;
+    }
+
+    public static function findIdentityByAccessToken($token, $type = null): ?self
+    {
+        return null;
+    }
+
+    public function getId(): int
+    {
+        return $this->id;
+    }
+
+    public function getAuthKey(): string
+    {
+        return '';
+    }
+
+    public function validateAuthKey($authKey): bool
+    {
+        return false;
+    }
+}
+
+final class SubTokenIdentity extends TokenIdentity
+{
 }

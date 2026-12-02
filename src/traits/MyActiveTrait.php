@@ -3,6 +3,7 @@
 namespace andmemasin\myabstract\traits;
 
 use andmemasin\myabstract\events\MyActiveRecordEvent;
+use andmemasin\myabstract\Module;
 use andmemasin\myabstract\MyActiveRecord;
 use yii\base\InvalidArgumentException;
 use Yii;
@@ -88,6 +89,14 @@ trait MyActiveTrait
             return $id;
         }
         if (!isset(Yii::$app->user) || empty(Yii::$app->user->identity)) {
+            return $id;
+        }
+        // an identity outside the user class line (an API token) has no row in the user table; a parent class, as
+        // Da\User\Model\User is of the host's User, is still the user
+        $module = $app->getModule('myabstract');
+        $identity = Yii::$app->user->identity;
+        if ($module instanceof Module && $module->userClassName !== ''
+            && !$identity instanceof $module->userClassName && !is_a($module->userClassName, $identity::class, true)) {
             return $id;
         }
         if ($app instanceof WebApplication) {
